@@ -84,6 +84,17 @@ import {
   actionZoomOut,
 } from "../actions/actionCanvas";
 
+import {
+  getTextAutocompleteOptionId,
+  TEXT_AUTOCOMPLETE_ID,
+  textAutocompleteAtom,
+} from "../components/TextAutocomplete";
+import { editorJotaiStore } from "../editor-jotai";
+
+import { getCanvasWords, getTextSuggestions } from "./textAutocomplete";
+
+import type { WordCounts } from "./textAutocomplete";
+
 import type { ParsedDataTranferList } from "../clipboard";
 
 import type App from "../components/App";
@@ -374,6 +385,16 @@ export const textWysiwyg = ({
     currentTextLayout !== null &&
     currentTextLayout.font !== getFontString(updatedTextElement);
 
+  /** suggestions shown for the word being typed */
+  let autocomplete: {
+    wordStart: number;
+    caret: number;
+    suggestions: readonly string[];
+    selectedIndex: number;
+    /** whether the user moved through the suggestions, so is choosing one */
+    isChoosing: boolean;
+  } | null = null;
+
   let LAST_THEME = app.state.theme;
 
   const updateWysiwygStyle = () => {
@@ -586,6 +607,11 @@ export const textWysiwyg = ({
       }
 
       app.scene.mutateElement(updatedTextElement, { x: coordX, y: coordY });
+
+      // the word being typed may have moved on screen
+      if (autocomplete) {
+        renderAutocomplete();
+      }
     }
   };
 
@@ -690,19 +716,21 @@ export const textWysiwyg = ({
   };
 
   /**
-   * Where the caret is on screen (see getViewportCoords), as the editor lays
-   * the text out: the bounds of its line-high stroke.
+   * Where the caret (or a caret at `caretOffset`) is on screen (see
+   * getViewportCoords), as the editor lays the text out: the bounds of its
+   * line-high stroke.
    */
-  const getCaretViewportBounds = () => {
+  const getCaretViewportBounds = (caretOffset?: number) => {
     const layout = currentTextLayout;
     if (!layout) {
       return null;
     }
     const { value } = editable;
     const caret =
-      editable.selectionDirection === "backward"
+      caretOffset ??
+      (editable.selectionDirection === "backward"
         ? editable.selectionStart
-        : editable.selectionEnd;
+        : editable.selectionEnd);
     const lines = getWrappedTextLines(
       value,
       layout.font,
@@ -762,6 +790,154 @@ export const textWysiwyg = ({
       top: Math.min(y1, y2),
       bottom: Math.max(y1, y2),
     };
+  };
+
+  // collected once an edit needs them: others' words rarely change during it
+  let canvasWords: WordCounts | null = null;
+  let isAcceptingSuggestion = false;
+
+  const closeAutocomplete = () => {
+    if (!autocomplete) {
+      return;
+    }
+    autocomplete = null;
+    editable.removeAttribute("aria-autocomplete");
+    editable.removeAttribute("aria-controls");
+    editable.removeAttribute("aria-activedescendant");
+    if (editorJotaiStore.get(textAutocompleteAtom)?.app === app) {
+      editorJotaiStore.set(textAutocompleteAtom, null);
+    }
+  };
+
+  const renderAutocomplete = () => {
+    const caret = autocomplete && getCaretViewportBounds(autocomplete.caret);
+    const word = autocomplete && getCaretViewportBounds(autocomplete.wordStart);
+    if (!autocomplete || !caret || !word) {
+      return;
+    }
+    const { suggestions, selectedIndex } = autocomplete;
+    editable.setAttribute("aria-autocomplete", "list");
+    editable.setAttribute("aria-controls", TEXT_AUTOCOMPLETE_ID);
+    editable.setAttribute(
+      "aria-activedescendant",
+      getTextAutocompleteOptionId(selectedIndex),
+    );
+    editorJotaiStore.set(textAutocompleteAtom, {
+      app,
+      anchor: {
+        left: Math.min(word.left, caret.left),
+        top: caret.top,
+        bottom: caret.bottom,
+      },
+      suggestions,
+      selectedIndex,
+      onSelect: acceptSuggestion,
+      onHover: selectSuggestion,
+    });
+  };
+
+  const updateAutocomplete = () => {
+    const { value, selectionStart, selectionEnd } = editable;
+    const match =
+      selectionStart === selectionEnd &&
+      app.state.isTextAutocompleteEnabled &&
+      app.isDefaultUIEnabled() &&
+      !app.state.zenModeEnabled
+        ? getTextSuggestions(
+            value,
+            selectionEnd,
+            (canvasWords ??= getCanvasWords(
+              app.scene.getNonDeletedElements(),
+              element.id,
+            )),
+          )
+        : null;
+    if (!match) {
+      closeAutocomplete();
+      return;
+    }
+    autocomplete = {
+      ...match,
+      caret: selectionEnd,
+      selectedIndex: 0,
+      isChoosing: false,
+    };
+    renderAutocomplete();
+  };
+
+  const selectSuggestion = (index: number) => {
+    if (autocomplete) {
+      autocomplete.selectedIndex = index;
+      renderAutocomplete();
+    }
+  };
+
+  const acceptSuggestion = (suggestion: string) => {
+    if (!autocomplete || isDestroyed) {
+      return;
+    }
+    const { wordStart, caret } = autocomplete;
+    closeAutocomplete();
+    editable.focus({ preventScroll: true });
+    editable.setSelectionRange(wordStart, caret);
+    isAcceptingSuggestion = true;
+    // the only way of inserting text that the browser can undo
+    if (!ownerDocument.execCommand?.("insertText", false, suggestion)) {
+      editable.setRangeText(suggestion, wordStart, caret, "end");
+      editable.dispatchEvent(new Event("input"));
+    }
+    isAcceptingSuggestion = false;
+  };
+
+  /**
+   * Until the user moves into the suggestions, only Tab and ArrowDown differ
+   * from without them: Enter and Escape keep making a new line, and
+   * finishing the edit.
+   *
+   * @returns whether the key was for the suggestions
+   */
+  const handleAutocompleteKeyDown = (event: KeyboardEvent) => {
+    if (
+      !autocomplete ||
+      event.isComposing ||
+      event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
+      return false;
+    }
+    const { suggestions, selectedIndex, isChoosing } = autocomplete;
+    if (event.key === KEYS.TAB || (isChoosing && event.key === KEYS.ENTER)) {
+      acceptSuggestion(suggestions[selectedIndex]);
+    } else if (
+      event.key === KEYS.ARROW_DOWN ||
+      (isChoosing && event.key === KEYS.ARROW_UP)
+    ) {
+      const step = event.key === KEYS.ARROW_DOWN ? 1 : -1;
+      autocomplete.isChoosing = true;
+      selectSuggestion(
+        (selectedIndex + step + suggestions.length) % suggestions.length,
+      );
+    } else if (isChoosing && event.key === KEYS.ESCAPE) {
+      closeAutocomplete();
+    } else {
+      return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  };
+
+  // the caret left the end of the word
+  const onSelectionChange = () => {
+    if (
+      autocomplete &&
+      (editable.selectionStart !== autocomplete.caret ||
+        editable.selectionEnd !== autocomplete.caret)
+    ) {
+      closeAutocomplete();
+    }
   };
 
   /**
@@ -928,7 +1104,7 @@ export const textWysiwyg = ({
       }
     };
 
-    editable.oninput = () => {
+    editable.oninput = (event) => {
       followsScene = false;
       const normalized = normalizeText(editable.value);
       if (editable.value !== normalized) {
@@ -939,7 +1115,17 @@ export const textWysiwyg = ({
         editable.selectionStart = selectionStart;
         editable.selectionEnd = selectionStart;
       }
+      // (out of step with the text until updated below)
+      closeAutocomplete();
       onChange(editable.value);
+      // not for what we dispatch ourselves (indenting, accepting a suggestion)
+      if (
+        event instanceof ownerWindow.InputEvent &&
+        !event.isComposing &&
+        !isAcceptingSuggestion
+      ) {
+        updateAutocomplete();
+      }
       // once the update, and any scroll it made (see
       // AppText.handleTextWysiwyg), is in the app's state
       queueMicrotask(followCaretFromUnderPanels);
@@ -947,6 +1133,9 @@ export const textWysiwyg = ({
   }
 
   editable.onkeydown = (event) => {
+    if (handleAutocompleteKeyDown(event)) {
+      return;
+    }
     if (!event.shiftKey && actionZoomIn.keyTest(event)) {
       event.preventDefault();
       app.actionManager.executeAction(
@@ -1229,6 +1418,8 @@ export const textWysiwyg = ({
     editable.onblur = null;
     editable.oninput = null;
     editable.onkeydown = null;
+    ownerDocument.removeEventListener("selectionchange", onSelectionChange);
+    closeAutocomplete();
 
     if (observer) {
       observer.disconnect();
@@ -1535,6 +1726,7 @@ export const textWysiwyg = ({
     });
   });
   ownerWindow.addEventListener("beforeunload", handleSubmit);
+  ownerDocument.addEventListener("selectionchange", onSelectionChange);
   editorBox!.appendChild(editable);
 
   return handleSubmit;

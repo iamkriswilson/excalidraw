@@ -15,6 +15,7 @@ import {
   actionToggleObjectsSnapMode,
   actionToggleSearchMenu,
   actionToggleShowHints,
+  actionToggleTextAutocomplete,
   actionToggleMinimap,
   actionToggleStats,
   actionToggleTheme,
@@ -558,6 +559,23 @@ const PreferencesToggleShowHintsItem = () => {
   );
 };
 
+const PreferencesToggleTextAutocompleteItem = () => {
+  const { t } = useI18n();
+  const actionManager = useExcalidrawActionManager();
+  const appState = useUIAppState();
+  return (
+    <DropdownMenuItemCheckbox
+      checked={appState.isTextAutocompleteEnabled}
+      onSelect={(event) => {
+        actionManager.executeAction(actionToggleTextAutocomplete);
+        event.preventDefault();
+      }}
+    >
+      {t("labels.textAutocomplete")}
+    </DropdownMenuItemCheckbox>
+  );
+};
+
 export const PreferencesToggleGridModeItem = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
@@ -682,6 +700,7 @@ export const Preferences = ({
             <PreferencesToggleArrowBindingItem />
             <PreferencesToggleMidpointSnappingItem />
             <PreferencesToggleShowHintsItem />
+            <PreferencesToggleTextAutocompleteItem />
           </>
         )}
         {additionalItems}
@@ -697,6 +716,7 @@ Preferences.ToggleSnapMode = PreferencesToggleSnapModeItem;
 Preferences.ToggleArrowBinding = PreferencesToggleArrowBindingItem;
 Preferences.ToggleMidpointSnapping = PreferencesToggleMidpointSnappingItem;
 Preferences.ToggleShowHints = PreferencesToggleShowHintsItem;
+Preferences.ToggleTextAutocomplete = PreferencesToggleTextAutocompleteItem;
 Preferences.ToggleGridMode = PreferencesToggleGridModeItem;
 Preferences.ToggleZenMode = PreferencesToggleZenModeItem;
 Preferences.ToggleViewMode = PreferencesToggleViewModeItem;

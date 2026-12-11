@@ -1,0 +1,22 @@
+@use "../css/variables.module" as *;
+
+.excalidraw {
+  // (more specific than .dropdown-menu, whose z-index is below the canvas')
+  .TextAutocomplete.dropdown-menu {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: var(--zIndex-layerUI);
+    box-sizing: border-box;
+    min-width: 10rem;
+    padding: 0.25rem;
+    border-radius: var(--border-radius-lg);
+    background: var(--island-bg-color);
+    box-shadow: var(--shadow-island);
+    user-select: none;
+
+    @at-root .excalidraw.theme--dark#{&} {
+      box-shadow: var(--shadow-island), 0 0 0 1px rgba(0, 0, 0, 0.15);
+    }
+  }
+}

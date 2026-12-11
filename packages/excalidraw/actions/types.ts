@@ -63,6 +63,7 @@ export type ActionName =
   | "arrowBinding"
   | "midpointSnapping"
   | "showHints"
+  | "textAutocomplete"
   | "stats"
   | "minimap"
   | "changeStrokeColor"
