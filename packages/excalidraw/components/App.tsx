@@ -344,6 +344,7 @@ import ConvertElementTypePopup, {
   convertElementTypes,
 } from "./ConvertElementTypePopup";
 
+import { TextAutocomplete } from "./TextAutocomplete";
 import { activeConfirmDialogAtom } from "./ActiveConfirmDialog";
 import { AppArrowText } from "./App.arrowText";
 import { AppClipboard } from "./App.clipboard";
@@ -2658,6 +2659,7 @@ class App extends React.Component<AppProps, AppState> {
                             showShapeSwitchPanel && (
                               <ConvertElementTypePopup app={this} />
                             )}
+                          <TextAutocomplete app={this} />
                         </ExcalidrawActionManagerContext.Provider>
                         {this.renderEmbeddables()}
                       </ExcalidrawElementsContext.Provider>
