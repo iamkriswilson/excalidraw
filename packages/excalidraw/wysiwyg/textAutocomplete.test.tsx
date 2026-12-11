@@ -1,5 +1,6 @@
 import { KEYS } from "@excalidraw/common";
 
+import { actionToggleTextAutocomplete } from "../actions";
 import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
 import { Keyboard } from "../tests/helpers/ui";
@@ -173,6 +174,25 @@ describe("text autocomplete", () => {
     expect(getOptions()).toEqual([]);
     fireEvent.keyDown(editor, { key: KEYS.TAB });
     expect(editor.value).toBe("    xyz");
+  });
+
+  it("can be turned off, and back on", async () => {
+    const editor = await edit("xyz");
+    const toggle = () =>
+      act(() =>
+        h.app.actionManager.executeAction(actionToggleTextAutocomplete),
+      );
+
+    toggle();
+    expect(h.state.isTextAutocompleteEnabled).toBe(false);
+    type(editor, "ser");
+    expect(getOptions()).toEqual([]);
+    fireEvent.keyDown(editor, { key: KEYS.TAB });
+    expect(editor.value).toBe("    ser");
+
+    toggle();
+    type(editor, "ser");
+    expect(getOptions().length).toBe(2);
   });
 
   it("is off in zen mode, and without the default UI", async () => {

@@ -330,6 +330,8 @@ export interface AppState extends ElementsState {
   bindingPreference: "enabled" | "disabled";
   /** user preference whether to show contextual hints above the toolbar */
   showHints: boolean;
+  /** user preference whether to suggest words while editing text */
+  isTextAutocompleteEnabled: boolean;
   /**
    * user preference whether multiline text is pasted split into a text
    * element per line (set from the toast shown after such a paste)

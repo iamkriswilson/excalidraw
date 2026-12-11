@@ -75,7 +75,7 @@ export const TextAutocomplete = ({ app }: { app: App }) => {
       id={TEXT_AUTOCOMPLETE_ID}
       className="TextAutocomplete dropdown-menu manual-hover"
       role="listbox"
-      aria-label={t("labels.textSuggestions")}
+      aria-label={t("labels.textAutocomplete")}
       // keep the focus, and thus the edit, in the text editor
       onMouseDown={(event) => event.preventDefault()}
     >

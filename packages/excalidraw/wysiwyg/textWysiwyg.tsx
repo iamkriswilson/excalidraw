@@ -840,6 +840,7 @@ export const textWysiwyg = ({
     const { value, selectionStart, selectionEnd } = editable;
     const match =
       selectionStart === selectionEnd &&
+      app.state.isTextAutocompleteEnabled &&
       app.isDefaultUIEnabled() &&
       !app.state.zenModeEnabled
         ? getTextSuggestions(

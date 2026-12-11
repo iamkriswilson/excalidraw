@@ -83,6 +83,7 @@ export { actionToggleObjectsSnapMode } from "./actionToggleObjectsSnapMode";
 export { actionToggleArrowBinding } from "./actionToggleArrowBinding";
 export { actionToggleMidpointSnapping } from "./actionToggleMidpointSnapping";
 export { actionToggleShowHints } from "./actionToggleShowHints";
+export { actionToggleTextAutocomplete } from "./actionToggleTextAutocomplete";
 
 export { actionToggleStats } from "./actionToggleStats";
 export { actionToggleMinimap } from "./actionToggleMinimap";

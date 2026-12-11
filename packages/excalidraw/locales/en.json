@@ -6,7 +6,6 @@
     "tryExcalidrawPlus": "Try Excalidraw+",
     "plusFreeTrial": "14-day free trial",
     "paste": "Paste",
-    "textSuggestions": "Text suggestions",
     "pasteAsPlaintext": "Paste as plaintext",
     "pasteCharts": "Paste charts",
     "chartType_bar": "Bar chart",
@@ -211,6 +210,7 @@
     "arrowBinding": "Arrow binding",
     "midpointSnapping": "Snap to midpoints",
     "showHints": "Toolbar hints",
+    "textAutocomplete": "Text suggestions",
     "inputDevice": "Input",
     "inputDeviceTrackpad": "Trackpad",
     "inputDeviceMouse": "Mouse"
